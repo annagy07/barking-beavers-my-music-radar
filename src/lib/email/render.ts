@@ -1,5 +1,6 @@
 import "server-only";
 import type { RadarItem, RadarResult } from "@/lib/radar/types";
+import { SECTION_TONE, type SectionTone } from "@/lib/radar/sectionTone";
 import { decodeHtmlEntities } from "@/lib/htmlEntities";
 
 const INK = "#14100f";
@@ -8,6 +9,14 @@ const PAPER = "#ffffff";
 const PAPER_RAISED = "#fff1f8";
 const LINE = "#f0d7e6";
 const ACCENT = "#fd6aba";
+
+// Each section is boxed and color-coded by content type — pink for music
+// content, blue for event content (see SECTION_TONE) — matching the web
+// radar's RadarSection.tsx so the two never look different by accident.
+const TONE_COLORS: Record<SectionTone, { accent: string; bg: string; line: string }> = {
+  pink: { accent: ACCENT, bg: PAPER_RAISED, line: LINE },
+  blue: { accent: "#2f6feb", bg: "#eaf1ff", line: "#d6e4fb" },
+};
 
 // Matches the site's .font-display (Anton, see src/app/layout.tsx) — email
 // clients can't use next/font, so this loads it from Google Fonts directly
@@ -34,7 +43,8 @@ function escapeHtml(input: string) {
     .replace(/>/g, "&gt;");
 }
 
-function renderItem(item: RadarItem) {
+function renderItem(item: RadarItem, tone: SectionTone) {
+  const colors = TONE_COLORS[tone];
   const meta = [
     item.venue && item.city ? `${item.venue}, ${item.city}` : item.city,
     formatDate(item.eventDate ?? item.publishedAt),
@@ -66,7 +76,7 @@ function renderItem(item: RadarItem) {
     ? `
             <td style="padding:2px 16px 2px 16px;" valign="top">
               <table role="presentation" cellpadding="0" cellspacing="0"><tr><td>
-                <img src="${escapeHtml(item.imageUrl)}" width="64" height="64" alt="" style="display:block;width:64px;height:64px;object-fit:cover;border:1px solid ${LINE};" />
+                <img src="${escapeHtml(item.imageUrl)}" width="64" height="64" alt="" style="display:block;width:64px;height:64px;object-fit:cover;border:1px solid ${colors.line};" />
               </td></tr></table>
             </td>`
     : "";
@@ -74,7 +84,7 @@ function renderItem(item: RadarItem) {
   return `
     <tr>
       <td style="padding:0 0 22px 0;">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-left:3px solid ${ACCENT};">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-left:3px solid ${colors.accent};">
           <tr>
             <td style="padding:2px 0 2px 16px;" valign="top">${textCell}
             </td>${imageCell}
@@ -89,21 +99,28 @@ function renderItem(item: RadarItem) {
 // the same 6-per-section count the radar shows by default.
 const EMAIL_MAX_PER_SECTION = 6;
 
-function renderSection(heading: string, items: RadarItem[]) {
+function renderSection(heading: string, items: RadarItem[], tone: SectionTone) {
   if (items.length === 0) return "";
   const visible = items.slice(0, EMAIL_MAX_PER_SECTION);
+  const colors = TONE_COLORS[tone];
   return `
     <tr>
-      <td style="padding:28px 0 10px 0;">
-        <div style="font-family:ui-monospace,Menlo,monospace;font-size:12px;letter-spacing:0.14em;text-transform:uppercase;color:${ACCENT};border-bottom:1px solid ${LINE};padding-bottom:8px;">
-          ${escapeHtml(heading)}
-        </div>
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-          ${visible.map(renderItem).join("")}
+      <td style="padding:14px 0;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid ${colors.line};background:${colors.bg};">
+          <tr>
+            <td style="padding:20px 20px 4px 20px;">
+              <div style="font-family:ui-monospace,Menlo,monospace;font-size:12px;letter-spacing:0.14em;text-transform:uppercase;color:${colors.accent};border-bottom:1px solid ${colors.line};padding-bottom:8px;">
+                ${escapeHtml(heading)}
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:0 20px 16px 20px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                ${visible.map((item) => renderItem(item, tone)).join("")}
+              </table>
+            </td>
+          </tr>
         </table>
       </td>
     </tr>`;
@@ -126,16 +143,16 @@ export function renderNewsletterHtml(radar: RadarResult, meta: NewsletterMeta) {
   });
 
   const sections = [
-    renderSection("Just released", radar.sections.justReleased),
-    renderSection("Upcoming", radar.sections.upcoming),
-    renderSection("Live near you", radar.sections.liveNearYou),
-    renderSection("Tour announcements", radar.sections.tours),
-    renderSection("Presales", radar.sections.presales),
-    renderSection("Music videos", radar.sections.videos),
-    renderSection("Interviews", radar.sections.interviews),
-    renderSection("Collaborations", radar.sections.collaborations),
-    renderSection("Interesting facts", radar.sections.facts),
-    renderSection("Discovery", radar.sections.discovery),
+    renderSection("Just released", radar.sections.justReleased, SECTION_TONE.justReleased),
+    renderSection("Upcoming", radar.sections.upcoming, SECTION_TONE.upcoming),
+    renderSection("Live near you", radar.sections.liveNearYou, SECTION_TONE.liveNearYou),
+    renderSection("Tour announcements", radar.sections.tours, SECTION_TONE.tours),
+    renderSection("Presales", radar.sections.presales, SECTION_TONE.presales),
+    renderSection("Music videos", radar.sections.videos, SECTION_TONE.videos),
+    renderSection("Interviews", radar.sections.interviews, SECTION_TONE.interviews),
+    renderSection("Collaborations", radar.sections.collaborations, SECTION_TONE.collaborations),
+    renderSection("Interesting facts", radar.sections.facts, SECTION_TONE.facts),
+    renderSection("Discovery", radar.sections.discovery, SECTION_TONE.discovery),
   ].join("");
 
   const isEmpty = radar.items.length === 0;

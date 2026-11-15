@@ -9,6 +9,12 @@
   --color-accent: #fd6aba;
   --color-accent-ink: #1a0410;
   --color-positive: #1f6d4a;
+  /* Second category color, alongside accent (pink) — radar/newsletter
+     sections are boxed and color-coded by content type: pink for music
+     content, blue for event content (see SECTION_TONE in
+     src/lib/radar/sectionTone.ts). */
+  --color-accent-blue: #2f6feb;
+  --color-paper-raised-blue: #eaf1ff;
 
   --font-display: var(--font-anton), "Arial Narrow", sans-serif;
   --font-body:
@@ -26,6 +32,8 @@
   --color-line: var(--color-line);
   --color-accent: var(--color-accent);
   --color-accent-ink: var(--color-accent-ink);
+  --color-accent-blue: var(--color-accent-blue);
+  --color-paper-raised-blue: var(--color-paper-raised-blue);
   --color-positive: var(--color-positive);
   --font-display: var(--font-display);
   --font-sans: var(--font-body);
@@ -41,6 +49,8 @@
     --color-line: rgba(245, 238, 241, 0.16);
     --color-accent: #ff7fc9;
     --color-accent-ink: #1a0410;
+    --color-accent-blue: #7aa2ff;
+    --color-paper-raised-blue: #141b29;
   }
 }
 

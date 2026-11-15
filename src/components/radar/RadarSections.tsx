@@ -1,5 +1,6 @@
 import { RadarResult } from "@/lib/radar/types";
 import { RadarSection } from "./RadarSection";
+import { SECTION_TONE } from "@/lib/radar/sectionTone";
 import type { Dictionary } from "@/lib/i18n";
 
 const SECTION_ORDER: (keyof RadarResult["sections"])[] = [
@@ -35,6 +36,7 @@ export function RadarSections({ radar, t }: { radar: RadarResult; t: Dictionary 
           key={key}
           heading={t.radarSections.headings[key]}
           items={radar.sections[key]}
+          tone={SECTION_TONE[key]}
         />
       ))}
     </div>

@@ -1,7 +1,13 @@
 import { WhyThis } from "@/components/ui/WhyThis";
 import { RadarItem } from "@/lib/radar/types";
+import { SectionTone } from "@/lib/radar/sectionTone";
 import { useLocale } from "@/components/i18n/LocaleProvider";
 import { decodeHtmlEntities } from "@/lib/htmlEntities";
+
+const TONE_BORDER: Record<SectionTone, string> = {
+  pink: "border-accent",
+  blue: "border-accent-blue",
+};
 
 function formatDate(iso: string | null, dateLocale: string) {
   if (!iso) return null;
@@ -15,7 +21,7 @@ function formatDate(iso: string | null, dateLocale: string) {
 // No "use client" of its own, but its only caller (RadarSection) is a
 // Client Component, so this always ends up bundled and rendered client
 // side too — safe to use useLocale() here.
-export function RadarItemCard({ item }: { item: RadarItem }) {
+export function RadarItemCard({ item, tone }: { item: RadarItem; tone: SectionTone }) {
   const { t } = useLocale();
   const meta = [
     item.venue && item.city ? `${item.venue}, ${item.city}` : item.city,
@@ -25,7 +31,7 @@ export function RadarItemCard({ item }: { item: RadarItem }) {
     .join(" · ");
 
   return (
-    <article className="flex gap-4 border-l-2 border-accent py-1 pl-5">
+    <article className={`flex gap-4 border-l-2 py-1 pl-5 ${TONE_BORDER[tone]}`}>
       {item.imageUrl && (
         // eslint-disable-next-line @next/next/no-img-element -- external, unoptimizable Spotify CDN URLs
         <img
