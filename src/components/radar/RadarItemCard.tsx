@@ -31,18 +31,8 @@ export function RadarItemCard({ item, tone }: { item: RadarItem; tone: SectionTo
     .join(" · ");
 
   return (
-    <article className={`flex gap-4 border-l-2 py-1 pl-5 ${TONE_BORDER[tone]}`}>
-      {item.imageUrl && (
-        // eslint-disable-next-line @next/next/no-img-element -- external, unoptimizable Spotify CDN URLs
-        <img
-          src={item.imageUrl}
-          alt=""
-          width={64}
-          height={64}
-          className="h-16 w-16 shrink-0 border border-line object-cover"
-        />
-      )}
-      <div className="min-w-0">
+    <article className={`flex items-center gap-4 border-l-2 py-1 pl-5 ${TONE_BORDER[tone]}`}>
+      <div className="min-w-0 flex-1">
         <p className="font-mono text-[11px] uppercase tracking-wide text-ink-soft">
           {item.artistName}
         </p>
@@ -66,6 +56,16 @@ export function RadarItemCard({ item, tone }: { item: RadarItem; tone: SectionTo
         </p>
         <WhyThis reason={item.reasons[0]} />
       </div>
+      {item.imageUrl && (
+        // eslint-disable-next-line @next/next/no-img-element -- external, unoptimizable Spotify CDN URLs
+        <img
+          src={item.imageUrl}
+          alt=""
+          width={64}
+          height={64}
+          className="h-16 w-16 shrink-0 border border-line object-cover"
+        />
+      )}
     </article>
   );
 }

@@ -71,10 +71,12 @@ function renderItem(item: RadarItem, tone: SectionTone) {
   // Text always comes first and sits at the same left offset whether or not
   // this item has an image — the image (when a sync found one) is an
   // optional accent on the right instead, so items without one don't look
-  // misaligned next to items that do.
+  // misaligned next to items that do. A fixed width plus vertical centering
+  // (both cells) keeps every image pinned to the same right edge at the
+  // same visual height regardless of how many lines the title wraps to.
   const imageCell = item.imageUrl
     ? `
-            <td style="padding:2px 16px 2px 16px;" valign="top">
+            <td style="padding:2px 16px 2px 16px;width:64px;" valign="middle" align="right">
               <table role="presentation" cellpadding="0" cellspacing="0"><tr><td>
                 <img src="${escapeHtml(item.imageUrl)}" width="64" height="64" alt="" style="display:block;width:64px;height:64px;object-fit:cover;border:1px solid ${colors.line};" />
               </td></tr></table>
@@ -86,7 +88,7 @@ function renderItem(item: RadarItem, tone: SectionTone) {
       <td style="padding:0 0 22px 0;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-left:3px solid ${colors.accent};">
           <tr>
-            <td style="padding:2px 0 2px 16px;" valign="top">${textCell}
+            <td style="padding:2px 0 2px 16px;" valign="middle">${textCell}
             </td>${imageCell}
           </tr>
         </table>
