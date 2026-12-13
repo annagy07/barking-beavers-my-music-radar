@@ -9,10 +9,9 @@ import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n";
 
 export default async function LandingPage() {
-  // getCurrentUser() always falls back to the seeded demo account when
-  // there's no session cookie (so reviewers can browse without signing
-  // in) — the raw cookie check is what actually distinguishes "signed in"
-  // here.
+  // Raw cookie check, not getCurrentUser(): outside production that falls
+  // back to the seeded demo account when there's no session cookie, so it
+  // can't tell "signed in" from "browsing the demo data" there.
   const signedIn = Boolean(await getSessionUserId());
   const locale = await getLocale();
   const t = getDictionary(locale);

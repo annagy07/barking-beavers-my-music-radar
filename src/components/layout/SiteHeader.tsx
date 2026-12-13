@@ -8,9 +8,10 @@ import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n";
 
 export async function SiteHeader({ active }: { active?: string }) {
-  // Raw cookie check, not getCurrentUser() — that always falls back to the
-  // seeded demo account when there's no cookie, so it can't tell a real
-  // signed-in visitor from a signed-out one browsing the demo data.
+  // Raw cookie check, not getCurrentUser() — outside production that falls
+  // back to the seeded demo account when there's no cookie, so it can't
+  // tell a real signed-in visitor from a signed-out one browsing the demo
+  // data there.
   const signedIn = Boolean(await getSessionUserId());
   const locale = await getLocale();
   const t = getDictionary(locale);

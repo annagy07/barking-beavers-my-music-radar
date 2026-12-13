@@ -31,10 +31,12 @@ export async function clearSessionUserId() {
 }
 
 /**
- * Returns the signed-in user, falling back to the seeded demo account so
- * reviewers can browse /radar, /artists, /preferences straight after
- * `npm run seed` without completing onboarding first. Real visitors who
- * finish onboarding always get their own cookie-backed user.
+ * Returns the signed-in user, or null if nobody is signed in.
+ *
+ * Outside production only, it falls back to the seeded demo account so
+ * developers can browse /radar, /artists, /preferences straight after
+ * `npm run seed` without completing onboarding first. In production a
+ * visitor without a valid session cookie never gets anyone's account.
  */
 export async function getCurrentUser() {
   const id = await getSessionUserId();
@@ -42,6 +44,7 @@ export async function getCurrentUser() {
     const user = await db.user.findUnique({ where: { id } });
     if (user) return user;
   }
+  if (process.env.NODE_ENV === "production") return null;
   return db.user.findUnique({ where: { email: DEMO_EMAIL } });
 }
 
