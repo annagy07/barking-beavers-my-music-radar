@@ -13,6 +13,7 @@ import { StepFrequency } from "./StepFrequency";
 import { StepEmail } from "./StepEmail";
 import { StepConfirm } from "./StepConfirm";
 import { StepPreview } from "./StepPreview";
+import { StepCheckInbox } from "./StepCheckInbox";
 import { SearchArtist } from "./ArtistSearch";
 import {
   STEPS,
@@ -55,6 +56,7 @@ export function OnboardingWizard() {
   const [spotifyError, setSpotifyError] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
 
   // Hydrate from localStorage once on mount. This intentionally sets state
   // from an effect rather than a lazy useState initializer: localStorage
@@ -249,16 +251,10 @@ export function OnboardingWizard() {
         setSubmitting(false);
         return;
       }
+      // Nobody is signed in yet (double opt-in): the confirmation link in
+      // the mail does that. Until then, just ask them to check their inbox.
       window.localStorage.removeItem(STORAGE_KEY);
-      router.push("/radar");
-      // submitOnboarding just set a brand-new session cookie — without this,
-      // the client-side Router Cache can still serve whatever /radar (or
-      // its layout) resolved to before that cookie existed (e.g. the
-      // seeded demo user's radar, which getCurrentUser() falls back to
-      // when signed out), and the mismatch between that stale RSC payload
-      // and the now-authenticated session can leave the page unresponsive
-      // to nav clicks until a manual reload.
-      router.refresh();
+      setSubmitted(true);
     } catch {
       setSubmitError(t.onboarding.preview.genericError);
       setSubmitting(false);
@@ -266,6 +262,14 @@ export function OnboardingWizard() {
   }
 
   if (!hydrated) return null;
+
+  if (submitted) {
+    return (
+      <WizardShell step="preview">
+        <StepCheckInbox />
+      </WizardShell>
+    );
+  }
 
   return (
     <WizardShell step={step}>
