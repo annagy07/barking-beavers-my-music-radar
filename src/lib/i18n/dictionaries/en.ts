@@ -77,7 +77,7 @@ export const en = {
     submitting: "Sending…",
     sentBefore: "If ",
     sentAfter:
-      " has a Barking Beaver account, a sign-in link is on its way. Check your inbox (and spam folder). The link works once and expires in 15 minutes.",
+      " has a Barking Beaver account, an email with a link is on its way. Check your inbox (and spam folder). The link works once: a sign-in link expires in 15 minutes. If you haven’t confirmed your email address yet, you’ll get a confirmation link instead, valid for 48 hours.",
   },
   confirmEmail: {
     eyebrow: "Confirm your email",

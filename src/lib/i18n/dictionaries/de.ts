@@ -76,7 +76,7 @@ export const de: Dictionary = {
     submitting: "Wird gesendet…",
     sentBefore: "Falls ",
     sentAfter:
-      " ein Barking Beaver Konto hat, ist ein Anmeldelink schon unterwegs. Schau in dein Postfach (und im Spam Ordner). Der Link funktioniert einmal und läuft nach 15 Minuten ab.",
+      " ein Barking Beaver Konto hat, ist eine E-Mail mit einem Link schon unterwegs. Schau in dein Postfach (und im Spam Ordner). Der Link funktioniert einmal: Ein Anmeldelink gilt 15 Minuten. Hast du deine E-Mail-Adresse noch nicht bestätigt, bekommst du stattdessen einen Bestätigungslink, der 48 Stunden gilt.",
   },
   confirmEmail: {
     eyebrow: "E-Mail bestätigen",
