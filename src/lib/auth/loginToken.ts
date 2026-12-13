@@ -1,5 +1,6 @@
 import "server-only";
 import { randomBytes } from "crypto";
+import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 
 /** What a token may be used for — see LoginToken in schema.prisma. A token
@@ -32,16 +33,19 @@ export async function createLoginToken(
  * only for the purpose it was issued for. Returns the userId it belongs to,
  * or null if the token is unknown, of the wrong purpose, expired, or already
  * used. Marking it used is a single conditional update, so two simultaneous
- * clicks on the same link can't both succeed. */
+ * clicks on the same link can't both succeed. Pass `client` to consume it
+ * inside a running transaction (then it only counts as used if that
+ * transaction succeeds). */
 export async function consumeLoginToken(
   token: string,
   purpose: TokenPurpose = "login",
+  client: Prisma.TransactionClient = db,
 ): Promise<string | null> {
-  const record = await db.loginToken.findUnique({ where: { token } });
+  const record = await client.loginToken.findUnique({ where: { token } });
   if (!record || record.purpose !== purpose) return null;
 
   const now = new Date();
-  const { count } = await db.loginToken.updateMany({
+  const { count } = await client.loginToken.updateMany({
     where: { id: record.id, usedAt: null, expiresAt: { gt: now } },
     data: { usedAt: now },
   });

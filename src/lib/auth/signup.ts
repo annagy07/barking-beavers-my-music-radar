@@ -20,19 +20,20 @@ export async function sendConfirmationEmail(userId: string, email: string): Prom
   });
 }
 
-/** Double opt-in, step 2: the confirmation link was clicked. Consumes the
- * token and, if the subscription is still "pending", activates it and
- * records email consent — both together or not at all. A subscription in
- * any other state (e.g. "unsubscribed") is left as it is.
+/** Double opt-in, step 2: the person confirmed. Consumes the token and, if
+ * the subscription is still "pending", activates it and records email
+ * consent. All of that happens in one transaction: if any part fails,
+ * nothing is changed and the same link still works. A subscription in any
+ * other state (e.g. "unsubscribed") is left as it is.
  *
  * Returns the userId the token belongs to (the caller signs them in), or
  * null if the token is unknown, expired, already used, or not a
  * confirmation token. */
 export async function confirmSignup(token: string): Promise<string | null> {
-  const userId = await consumeLoginToken(token, "confirm_signup");
-  if (!userId) return null;
+  return db.$transaction(async (tx) => {
+    const userId = await consumeLoginToken(token, "confirm_signup", tx);
+    if (!userId) return null;
 
-  await db.$transaction(async (tx) => {
     const { count } = await tx.newsletterSubscription.updateMany({
       where: { userId, status: "pending" },
       data: { status: "active" },
@@ -40,7 +41,6 @@ export async function confirmSignup(token: string): Promise<string | null> {
     if (count === 1) {
       await grantConsent(userId, "email", tx);
     }
+    return userId;
   });
-
-  return userId;
 }

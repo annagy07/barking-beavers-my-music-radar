@@ -155,12 +155,22 @@ function createFakeDb() {
   };
 
   type Models = typeof models;
+  const allModels = Object.values(models);
+
   const db = {
     ...models,
-    // Interactive transactions just run against the same in-memory store.
-    $transaction: vi.fn(async (arg: unknown) =>
-      typeof arg === "function" ? (arg as (tx: Models) => unknown)(db) : Promise.all(arg as unknown[]),
-    ),
+    // Like a real database transaction: if the callback throws, every row
+    // change made inside it is undone ("all or nothing").
+    $transaction: vi.fn(async (arg: unknown) => {
+      if (typeof arg !== "function") return Promise.all(arg as unknown[]);
+      const snapshot = allModels.map((m) => structuredClone(m.rows));
+      try {
+        return await (arg as (tx: Models) => unknown)(db);
+      } catch (err) {
+        allModels.forEach((m, i) => m.rows.splice(0, m.rows.length, ...snapshot[i]));
+        throw err;
+      }
+    }),
   };
   return db;
 }
