@@ -136,6 +136,93 @@ describe("submitOnboarding – new email (case A)", () => {
 
     expect(fakeDb.user.rows.map((u) => u.email)).toEqual(["new.person@example.com"]);
   });
+
+  it("saves nothing if a step fails halfway, so trying again works like the first time", async () => {
+    await seedSpotifyDraft();
+    fakeDb.userPreference.create.mockRejectedValueOnce(new Error("database timeout"));
+
+    await expect(submitOnboarding(payload("new@example.com"))).rejects.toThrow("database timeout");
+
+    // No half-created account is left behind, and no mail went out.
+    expect(fakeDb.user.rows).toHaveLength(0);
+    expect(fakeDb.userArtistPreference.rows).toHaveLength(0);
+    expect(fakeDb.newsletterSubscription.rows).toHaveLength(0);
+    expect(fakeDb.connectedAccount.rows).toHaveLength(0);
+    expect(sentEmails).toHaveLength(0);
+    // The Spotify import is still there for the retry.
+    expect(fakeDb.spotifyImportDraft.rows).toHaveLength(1);
+
+    const retry = await submitOnboarding(payload("new@example.com"));
+
+    expect(retry).toEqual({ ok: true });
+    expect(fakeDb.newsletterSubscription.rows[0].status).toBe("pending");
+    expect(fakeDb.connectedAccount.rows).toHaveLength(1);
+    expect(sentEmails).toHaveLength(1);
+    expect(extractLink(sentEmails[0].html, "/api/auth/confirm")).not.toBeNull();
+  });
+});
+
+describe("submitOnboarding – address registered but never confirmed", () => {
+  /** A sign-up that was never confirmed, including a Spotify connection. */
+  async function seedPendingAccount(email: string) {
+    const user = await seedExistingUser(email, "pending");
+    await fakeDb.connectedAccount.create({
+      data: { userId: user.id, provider: "spotify", accessToken: "old-access", refreshToken: "old-refresh" },
+    });
+    await fakeDb.loginToken.create({
+      data: {
+        userId: user.id,
+        token: "f".repeat(64),
+        purpose: "confirm_signup",
+        expiresAt: new Date(Date.now() + 24 * HOUR),
+      },
+    });
+    return user;
+  }
+
+  it("replaces the unconfirmed account's data with this onboarding run and sends a new confirmation mail", async () => {
+    const pending = await seedPendingAccount("pending@example.com");
+    await seedSpotifyDraft();
+
+    const result = await submitOnboarding(payload("Pending@Example.com"));
+
+    expect(result).toEqual({ ok: true });
+
+    // Same account, still the only one.
+    expect(fakeDb.user.rows.map((u) => u.id)).toEqual([pending.id]);
+
+    // Artists and settings are now exactly the ones just submitted.
+    const artists = fakeDb.userArtistPreference.rows.filter((r) => r.userId === pending.id);
+    expect(artists.map((a) => a.artistId).sort()).toEqual(["artist-new-1", "artist-new-2", "artist-new-3"]);
+    const preferences = fakeDb.userPreference.rows.filter((r) => r.userId === pending.id);
+    expect(preferences).toHaveLength(1);
+    expect(JSON.parse(preferences[0].cities as string)).toEqual(["Hamburg"]);
+    expect(preferences[0].newsletterFrequency).toBe("monthly");
+
+    // The old Spotify connection is replaced by the one from this run.
+    const accounts = fakeDb.connectedAccount.rows.filter((r) => r.userId === pending.id);
+    expect(accounts.map((a) => a.accessToken)).toEqual(["spotify-access"]);
+    expect(fakeDb.spotifyImportDraft.rows).toHaveLength(0);
+
+    // Still unconfirmed: pending, no consent, no session.
+    expect(fakeDb.newsletterSubscription.rows.map((s) => s.status)).toEqual(["pending"]);
+    expect(fakeDb.consent.rows).toHaveLength(0);
+    expect(cookieStore.get(SESSION_COOKIE)).toBeUndefined();
+
+    // One new confirmation mail; the old link no longer works.
+    expect(sentEmails).toHaveLength(1);
+    expect(sentEmails[0].to).toBe("pending@example.com");
+    expect(extractLink(sentEmails[0].html, "/api/auth/confirm")).not.toBeNull();
+    expect(fakeDb.loginToken.rows.map((t) => t.token)).not.toContain("f".repeat(64));
+  });
+
+  it("removes the old Spotify connection if this run has none", async () => {
+    const pending = await seedPendingAccount("pending@example.com");
+
+    await submitOnboarding(payload("pending@example.com"));
+
+    expect(fakeDb.connectedAccount.rows.filter((r) => r.userId === pending.id)).toHaveLength(0);
+  });
 });
 
 describe("submitOnboarding – email already registered (case B)", () => {
@@ -170,17 +257,16 @@ describe("submitOnboarding – email already registered (case B)", () => {
     expect(result).toEqual(newResult);
   });
 
-  it("sends a fresh confirmation mail (not a login mail) if the existing account was never confirmed", async () => {
-    const existing = await seedExistingUser("pending@example.com", "pending");
-    const before = snapshotAccount(existing.id as string);
+  it("leaves paused and unsubscribed accounts untouched too", async () => {
+    const paused = await seedExistingUser("paused@example.com", "paused");
+    const unsubscribed = await seedExistingUser("gone@example.com", "unsubscribed");
+    const before = [snapshotAccount(paused.id as string), snapshotAccount(unsubscribed.id as string)];
 
-    const result = await submitOnboarding(payload("pending@example.com"));
+    await submitOnboarding(payload("paused@example.com"));
+    await submitOnboarding(payload("gone@example.com"));
 
-    expect(result).toEqual({ ok: true });
-    expect(snapshotAccount(existing.id as string)).toEqual(before);
+    expect([snapshotAccount(paused.id as string), snapshotAccount(unsubscribed.id as string)]).toEqual(before);
     expect(cookieStore.get(SESSION_COOKIE)).toBeUndefined();
-    expect(sentEmails).toHaveLength(1);
-    expect(extractLink(sentEmails[0].html, "/api/auth/confirm")).not.toBeNull();
   });
 
   it("treats a simultaneous second sign-up with the same email like case B", async () => {

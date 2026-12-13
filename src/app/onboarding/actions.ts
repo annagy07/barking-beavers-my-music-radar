@@ -1,10 +1,16 @@
 "use server";
 
 import { cookies } from "next/headers";
+import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { SOURCE_BASE_WEIGHT } from "@/lib/constants";
 import { onboardingSubmitSchema, type OnboardingSubmitPayload } from "@/lib/validation";
-import { DRAFT_ID_COOKIE, deleteSpotifyDraft, loadSpotifyDraft } from "@/lib/spotify/draftStore";
+import {
+  DRAFT_ID_COOKIE,
+  deleteSpotifyDraft,
+  loadSpotifyDraft,
+  type LoadedSpotifyDraft,
+} from "@/lib/spotify/draftStore";
 import { sendConfirmationEmail } from "@/lib/auth/signup";
 import { requestLoginLink } from "@/app/login/actions";
 
@@ -20,19 +26,24 @@ const CHECK_YOUR_INBOX: OnboardingSubmitResult = { ok: true };
 
 type CookieStore = Awaited<ReturnType<typeof cookies>>;
 
+type Outcome =
+  | { kind: "signup"; userId: string; email: string }
+  | { kind: "registered" };
+
 /**
  * Last step of the onboarding wizard (double opt-in).
  *
- * New address: creates the account with its artists and settings, but the
- * newsletter subscription starts as "pending" — no consent record and no
- * session yet. Those only follow once the link in the confirmation mail is
- * clicked (see confirmSignup in lib/auth/signup.ts).
+ * New address — or one that signed up before but never confirmed: saves
+ * the account with exactly the artists, settings and Spotify connection
+ * from this wizard run (replacing whatever an earlier unconfirmed run
+ * left), with the newsletter subscription "pending". No consent record and
+ * no session yet: those only follow once the link in the confirmation mail
+ * is used (see confirmSignup in lib/auth/signup.ts).
  *
- * Address already registered: nothing about that account is changed and
- * nobody is signed in. Instead the usual sign-in mail goes to that address
- * (or a new confirmation mail, if it was never confirmed). What was entered
- * in this wizard run is discarded; the owner can change their settings
- * after signing in.
+ * Confirmed address (active, paused or unsubscribed): nothing about that
+ * account is changed and nobody is signed in. Instead the usual sign-in
+ * mail goes to that address. What was entered in this wizard run is
+ * discarded; the owner can change their settings after signing in.
  */
 export async function submitOnboarding(
   payload: OnboardingSubmitPayload,
@@ -46,48 +57,86 @@ export async function submitOnboarding(
 
   const cookieStore = await cookies();
   const draftId = cookieStore.get(DRAFT_ID_COOKIE)?.value;
+  const spotifyDraft = draftId ? await loadSpotifyDraft(draftId) : null;
 
-  const existing = await db.user.findFirst({
-    where: { email: { equals: email, mode: "insensitive" } },
-  });
-  if (existing) {
-    return respondForExistingAccount(email, cookieStore, draftId);
+  let outcome: Outcome;
+  try {
+    // All or nothing: if any write fails, no half-created account is left
+    // behind that would block a retry.
+    outcome = await db.$transaction((tx) => saveSignup(tx, email, data, spotifyDraft));
+  } catch (err) {
+    // Someone else created this address between the lookup and the insert
+    // (e.g. a double submit) — handle it like any registered address.
+    if (!isUniqueConstraintError(err)) throw err;
+    outcome = { kind: "registered" };
   }
 
-  let user;
-  try {
-    user = await db.user.create({ data: { email } });
-  } catch (err) {
-    // Someone else created this address between the lookup and here
-    // (e.g. a double submit) — handle it like any registered address.
-    if (isUniqueConstraintError(err)) {
-      return respondForExistingAccount(email, cookieStore, draftId);
-    }
-    throw err;
+  // This run's Spotify import has either just been saved with the account,
+  // or must never be attached to an account the person hasn't proven they
+  // own. Either way it is no longer needed. (On an error above it is kept,
+  // so a retry still has it.)
+  await discardSpotifyDraft(cookieStore, draftId);
+
+  if (outcome.kind === "signup") {
+    await sendConfirmationEmail(outcome.userId, outcome.email);
+  } else {
+    await requestLoginLink(email);
+  }
+  return CHECK_YOUR_INBOX;
+}
+
+async function saveSignup(
+  tx: Prisma.TransactionClient,
+  email: string,
+  data: OnboardingSubmitPayload,
+  spotifyDraft: LoadedSpotifyDraft | null,
+): Promise<Outcome> {
+  const existing = await tx.user.findFirst({
+    where: { email: { equals: email, mode: "insensitive" } },
+  });
+
+  let userId: string;
+  let emailOnRecord = email;
+  if (existing) {
+    const subscription = await tx.newsletterSubscription.findUnique({
+      where: { userId: existing.id },
+    });
+    if (subscription?.status !== "pending") return { kind: "registered" };
+
+    // Never confirmed: this run replaces everything the earlier one saved.
+    userId = existing.id;
+    emailOnRecord = existing.email ?? email;
+    await tx.userArtistPreference.deleteMany({ where: { userId } });
+    await tx.userPreference.deleteMany({ where: { userId } });
+    await tx.connectedAccount.deleteMany({ where: { userId } });
+    await tx.newsletterSubscription.deleteMany({ where: { userId } });
+  } else {
+    const user = await tx.user.create({ data: { email } });
+    userId = user.id;
   }
 
   // Dedupe by artistId in case the client sent the same artist twice.
   const seen = new Set<string>();
-  for (const artist of data.artists) {
-    if (seen.has(artist.artistId)) continue;
+  const artists = data.artists.filter((artist) => {
+    if (seen.has(artist.artistId)) return false;
     seen.add(artist.artistId);
+    return true;
+  });
+  await tx.userArtistPreference.createMany({
+    data: artists.map((artist) => ({
+      userId,
+      artistId: artist.artistId,
+      source: artist.source,
+      relevance: artist.relevance,
+      baseWeight: SOURCE_BASE_WEIGHT[artist.source] ?? 30,
+      blocked: false,
+      confirmedByUser: true,
+    })),
+  });
 
-    await db.userArtistPreference.create({
-      data: {
-        userId: user.id,
-        artistId: artist.artistId,
-        source: artist.source,
-        relevance: artist.relevance,
-        baseWeight: SOURCE_BASE_WEIGHT[artist.source] ?? 30,
-        blocked: false,
-        confirmedByUser: true,
-      },
-    });
-  }
-
-  await db.userPreference.create({
+  await tx.userPreference.create({
     data: {
-      userId: user.id,
+      userId,
       contentCategories: JSON.stringify(data.contentCategories),
       discoveryLevel: data.discoveryLevel,
       cities: JSON.stringify(data.cities),
@@ -97,11 +146,10 @@ export async function submitOnboarding(
     },
   });
 
-  const spotifyDraft = draftId ? await loadSpotifyDraft(draftId) : null;
   if (spotifyDraft) {
-    await db.connectedAccount.create({
+    await tx.connectedAccount.create({
       data: {
-        userId: user.id,
+        userId,
         provider: "spotify",
         accessToken: spotifyDraft.accessToken,
         refreshToken: spotifyDraft.refreshToken,
@@ -110,27 +158,12 @@ export async function submitOnboarding(
       },
     });
   }
-  await discardSpotifyDraft(cookieStore, draftId);
 
-  await db.newsletterSubscription.create({
-    data: { userId: user.id, email, status: "pending" },
+  await tx.newsletterSubscription.create({
+    data: { userId, email: emailOnRecord, status: "pending" },
   });
 
-  await sendConfirmationEmail(user.id, email);
-
-  return CHECK_YOUR_INBOX;
-}
-
-async function respondForExistingAccount(
-  email: string,
-  cookieStore: CookieStore,
-  draftId: string | undefined,
-): Promise<OnboardingSubmitResult> {
-  // The Spotify connection made during this wizard run must never be
-  // attached to an account the person hasn't proven they own.
-  await discardSpotifyDraft(cookieStore, draftId);
-  await requestLoginLink(email);
-  return CHECK_YOUR_INBOX;
+  return { kind: "signup", userId, email: emailOnRecord };
 }
 
 async function discardSpotifyDraft(cookieStore: CookieStore, draftId: string | undefined) {
