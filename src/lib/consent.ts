@@ -23,8 +23,12 @@ export async function grantConsent(
   });
 }
 
-export async function withdrawConsent(userId: string, channel: "email" | "whatsapp") {
-  return db.consent.create({
+export async function withdrawConsent(
+  userId: string,
+  channel: "email" | "whatsapp",
+  client: Prisma.TransactionClient = db,
+) {
+  return client.consent.create({
     data: {
       userId,
       channel,

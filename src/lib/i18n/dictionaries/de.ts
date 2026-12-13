@@ -323,6 +323,8 @@ export const de: Dictionary = {
     statusActive: "aktiv",
     statusPaused: "pausiert",
     statusUnsubscribed: "abbestellt",
+    statusPending: "wartet auf Bestätigung deiner E-Mail-Adresse",
+    pendingHint: "Bestätige zuerst deine E-Mail-Adresse über den Link in deinem Postfach. Erst dann bekommst du den Newsletter.",
     logOut: "Abmelden",
     pauseNewsletter: "Newsletter pausieren",
     resumeNewsletter: "Newsletter fortsetzen",

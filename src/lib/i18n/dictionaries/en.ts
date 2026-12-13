@@ -324,6 +324,8 @@ export const en = {
     statusActive: "active",
     statusPaused: "paused",
     statusUnsubscribed: "unsubscribed",
+    statusPending: "waiting for you to confirm your email address",
+    pendingHint: "First confirm your email address using the link in your inbox. Only then will you get the newsletter.",
     logOut: "Log out",
     pauseNewsletter: "Pause newsletter",
     resumeNewsletter: "Resume newsletter",

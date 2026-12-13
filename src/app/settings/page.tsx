@@ -5,6 +5,7 @@ import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { Container, Eyebrow } from "@/components/ui/Container";
 import { SettingsManager } from "@/components/settings/SettingsManager";
+import type { NewsletterStatus } from "@/app/settings/actions";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n";
 
@@ -54,7 +55,7 @@ export default async function SettingsPage({
               spotifyConnected={spotifyConnected}
               spotifyImportedCount={artistCount}
               newsletterStatus={
-                (newsletter?.status as "active" | "paused" | "unsubscribed") ??
+                (newsletter?.status as NewsletterStatus | undefined) ??
                 "active"
               }
               playlistScoped={playlistScoped}
