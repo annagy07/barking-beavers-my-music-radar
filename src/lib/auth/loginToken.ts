@@ -2,28 +2,48 @@ import "server-only";
 import { randomBytes } from "crypto";
 import { db } from "@/lib/db";
 
-const TOKEN_TTL_MS = 15 * 60 * 1000; // 15 minutes
+/** What a token may be used for — see LoginToken in schema.prisma. A token
+ * is only ever accepted for the purpose it was issued for. */
+export type TokenPurpose = "login" | "confirm_signup";
 
-/** Issues a fresh single-use login token for a user, invalidating any
- * still-valid tokens from earlier requests first — only the most recently
- * requested link should ever work. */
-export async function createLoginToken(userId: string): Promise<string> {
-  await db.loginToken.deleteMany({ where: { userId, usedAt: null } });
+const TOKEN_TTL_MS: Record<TokenPurpose, number> = {
+  login: 15 * 60 * 1000, // 15 minutes
+  confirm_signup: 48 * 60 * 60 * 1000, // 48 hours
+};
+
+/** Issues a fresh single-use token for a user, invalidating any still-unused
+ * tokens of the same purpose first — only the most recently requested link
+ * should ever work. Tokens of the other purpose are left alone, so asking
+ * for a login link doesn't break a pending sign-up confirmation link. */
+export async function createLoginToken(
+  userId: string,
+  purpose: TokenPurpose = "login",
+): Promise<string> {
+  await db.loginToken.deleteMany({ where: { userId, purpose, usedAt: null } });
 
   const token = randomBytes(32).toString("hex");
   await db.loginToken.create({
-    data: { userId, token, expiresAt: new Date(Date.now() + TOKEN_TTL_MS) },
+    data: { userId, token, purpose, expiresAt: new Date(Date.now() + TOKEN_TTL_MS[purpose]) },
   });
   return token;
 }
 
-/** Validates and consumes a login token — single use, and only within its
- * TTL. Returns the userId to sign in as, or null if the token is missing,
- * expired, or already used. */
-export async function consumeLoginToken(token: string): Promise<string | null> {
+/** Validates and consumes a token — single use, only within its TTL, and
+ * only for the purpose it was issued for. Returns the userId it belongs to,
+ * or null if the token is unknown, of the wrong purpose, expired, or already
+ * used. Marking it used is a single conditional update, so two simultaneous
+ * clicks on the same link can't both succeed. */
+export async function consumeLoginToken(
+  token: string,
+  purpose: TokenPurpose = "login",
+): Promise<string | null> {
   const record = await db.loginToken.findUnique({ where: { token } });
-  if (!record || record.usedAt || record.expiresAt < new Date()) return null;
+  if (!record || record.purpose !== purpose) return null;
 
-  await db.loginToken.update({ where: { id: record.id }, data: { usedAt: new Date() } });
-  return record.userId;
+  const now = new Date();
+  const { count } = await db.loginToken.updateMany({
+    where: { id: record.id, usedAt: null, expiresAt: { gt: now } },
+    data: { usedAt: now },
+  });
+  return count === 1 ? record.userId : null;
 }
