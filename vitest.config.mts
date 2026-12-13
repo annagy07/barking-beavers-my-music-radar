@@ -4,6 +4,7 @@ import { defineConfig } from "vitest/config";
 // Unit tests for server-side logic only (no browser, no React rendering).
 // Tests never touch a real database: Prisma, cookies and the email provider
 // are replaced with fakes inside each test.
+// Run them via `npm test` (see scripts/run-vitest.mjs for why not plain `vitest`).
 export default defineConfig({
   resolve: {
     // Lets tests use the same "@/..." imports as the app (see tsconfig.json).
