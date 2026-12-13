@@ -29,6 +29,16 @@ export async function createLoginToken(
   return token;
 }
 
+/** Read-only check whether a token could still be used for `purpose`:
+ * known, right purpose, not used, not expired. Does NOT use it up — safe to
+ * call when merely showing a page, e.g. one a mail scanner opens. */
+export async function isLoginTokenUsable(token: string, purpose: TokenPurpose): Promise<boolean> {
+  const record = await db.loginToken.findUnique({ where: { token } });
+  return Boolean(
+    record && record.purpose === purpose && !record.usedAt && record.expiresAt > new Date(),
+  );
+}
+
 /** Validates and consumes a token — single use, only within its TTL, and
  * only for the purpose it was issued for. Returns the userId it belongs to,
  * or null if the token is unknown, of the wrong purpose, expired, or already

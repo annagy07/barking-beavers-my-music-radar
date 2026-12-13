@@ -78,6 +78,16 @@ export const de: Dictionary = {
     sentAfter:
       " ein Barking Beaver Konto hat, ist ein Anmeldelink schon unterwegs. Schau in dein Postfach (und im Spam Ordner). Der Link funktioniert einmal und läuft nach 15 Minuten ab.",
   },
+  confirmEmail: {
+    eyebrow: "E-Mail bestätigen",
+    title: "Ein Klick noch",
+    body: "Bestätige, dass das deine E-Mail-Adresse ist. Erst danach schicken wir dir deinen Musik-Radar.",
+    button: "E-Mail bestätigen",
+    confirming: "Wird bestätigt…",
+    invalidTitle: "Link nicht mehr gültig",
+    invalidBody: "Dieser Link ist abgelaufen oder wurde schon benutzt. Fordere einfach einen neuen an.",
+    requestNew: "Neuen Link anfordern",
+  },
   onboarding: {
     stepLabels: {
       method: "Kennenlernen",

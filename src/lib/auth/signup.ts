@@ -7,12 +7,13 @@ import { renderConfirmEmailHtml } from "@/lib/email/render";
 import { consumeLoginToken, createLoginToken } from "@/lib/auth/loginToken";
 
 /** Double opt-in, step 1: mails a one-time confirmation link (valid 48 h)
- * to the address someone just signed up with. Until it is clicked, the
- * subscription stays "pending" and nothing else is sent to that address. */
+ * to the address someone just signed up with. The link opens /confirm,
+ * where a button press confirms. Until then, the subscription stays
+ * "pending" and nothing else is sent to that address. */
 export async function sendConfirmationEmail(userId: string, email: string): Promise<void> {
   const token = await createLoginToken(userId, "confirm_signup");
   const origin = await getAppOrigin();
-  const link = `${origin}/api/auth/confirm?token=${token}`;
+  const link = `${origin}/confirm?token=${token}`;
   await emailProvider.sendEmail({
     to: email,
     subject: "Confirm your email for Barking Beaver",

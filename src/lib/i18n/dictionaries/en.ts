@@ -79,6 +79,16 @@ export const en = {
     sentAfter:
       " has a Barking Beaver account, a sign-in link is on its way. Check your inbox (and spam folder). The link works once and expires in 15 minutes.",
   },
+  confirmEmail: {
+    eyebrow: "Confirm your email",
+    title: "One more click",
+    body: "Confirm that this is your email address. Only then will we send you your music radar.",
+    button: "Confirm email",
+    confirming: "Confirming…",
+    invalidTitle: "Link no longer valid",
+    invalidBody: "This link has expired or was already used. Just request a new one.",
+    requestNew: "Request a new link",
+  },
   onboarding: {
     stepLabels: {
       method: "Get to know you",

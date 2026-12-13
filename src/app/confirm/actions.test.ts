@@ -1,12 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
-import { cookieStore, fakeDb, resetMocks } from "../../../../../test/mocks";
-import { GET } from "./route";
+import { cookieStore, fakeDb, resetMocks } from "../../../test/mocks";
+import { confirmEmail } from "./actions";
 
-vi.mock("@/lib/db", async () => (await import("../../../../../test/mocks")).dbModule);
-vi.mock("next/headers", async () => (await import("../../../../../test/mocks")).headersModule);
-vi.mock("@/lib/email/provider", async () => (await import("../../../../../test/mocks")).emailModule);
-vi.mock("@/lib/appUrl", async () => (await import("../../../../../test/mocks")).appUrlModule);
+vi.mock("@/lib/db", async () => (await import("../../../test/mocks")).dbModule);
+vi.mock("next/headers", async () => (await import("../../../test/mocks")).headersModule);
+vi.mock("@/lib/email/provider", async () => (await import("../../../test/mocks")).emailModule);
+vi.mock("@/lib/appUrl", async () => (await import("../../../test/mocks")).appUrlModule);
+// Next's redirect() ends the action by throwing; the fake does the same and
+// carries the target, so a test can check where the person was sent.
+vi.mock("next/navigation", () => ({
+  redirect: vi.fn((url: string) => {
+    throw new Redirect(url);
+  }),
+}));
+
+class Redirect extends Error {
+  constructor(public url: string) {
+    super(`redirect to ${url}`);
+  }
+}
 
 const SESSION_COOKIE = "mr_uid";
 const HOUR = 60 * 60 * 1000;
@@ -35,10 +47,18 @@ async function seedPendingSignup(token: {
   return user;
 }
 
-function open(token: string | null) {
-  const url = new URL("http://localhost:3000/api/auth/confirm");
-  if (token !== null) url.searchParams.set("token", token);
-  return GET(new NextRequest(url));
+/** Submits the confirm form, like clicking the "Confirm" button, and returns
+ * where the person was redirected to. */
+async function submitConfirm(token: string | null): Promise<string> {
+  const form = new FormData();
+  if (token !== null) form.set("token", token);
+  try {
+    await confirmEmail(form);
+  } catch (err) {
+    if (err instanceof Redirect) return err.url;
+    throw err;
+  }
+  throw new Error("confirmEmail did not redirect");
 }
 
 function subscriptionStatus(userId: unknown) {
@@ -53,13 +73,13 @@ beforeEach(() => {
   resetMocks();
 });
 
-describe("GET /api/auth/confirm – valid token", () => {
+describe("confirmEmail (the Confirm button) – valid token", () => {
   it("activates the subscription, records consent, signs in and redirects to /radar", async () => {
     const user = await seedPendingSignup({ value: "a".repeat(64) });
 
-    const response = await open("a".repeat(64));
+    const target = await submitConfirm("a".repeat(64));
 
-    expect(response.headers.get("location")).toBe("http://localhost:3000/radar");
+    expect(target).toBe("/radar");
     expect(subscriptionStatus(user.id)).toBe("active");
 
     const consents = grantedConsents(user.id);
@@ -74,11 +94,11 @@ describe("GET /api/auth/confirm – valid token", () => {
   it("cannot be used a second time", async () => {
     const user = await seedPendingSignup({ value: "b".repeat(64) });
 
-    await open("b".repeat(64));
+    await submitConfirm("b".repeat(64));
     cookieStore.delete(SESSION_COOKIE);
-    const second = await open("b".repeat(64));
+    const second = await submitConfirm("b".repeat(64));
 
-    expect(second.headers.get("location")).toBe("http://localhost:3000/login?error=expired");
+    expect(second).toBe("/login?error=expired");
     expect(cookieStore.get(SESSION_COOKIE)).toBeUndefined();
     expect(grantedConsents(user.id)).toHaveLength(1);
   });
@@ -86,14 +106,14 @@ describe("GET /api/auth/confirm – valid token", () => {
   it("does not re-activate a subscription that is no longer pending", async () => {
     const user = await seedPendingSignup({ value: "c".repeat(64), subscriptionStatus: "unsubscribed" });
 
-    await open("c".repeat(64));
+    await submitConfirm("c".repeat(64));
 
     expect(subscriptionStatus(user.id)).toBe("unsubscribed");
     expect(grantedConsents(user.id)).toHaveLength(0);
   });
 });
 
-describe("GET /api/auth/confirm – rejected tokens", () => {
+describe("confirmEmail (the Confirm button) – rejected tokens", () => {
   const cases: Array<[string, Parameters<typeof seedPendingSignup>[0]]> = [
     ["expired", { value: "d".repeat(64), expiresAt: new Date(Date.now() - 1000) }],
     ["already used", { value: "e".repeat(64), usedAt: new Date(Date.now() - 1000) }],
@@ -103,25 +123,21 @@ describe("GET /api/auth/confirm – rejected tokens", () => {
   it.each(cases)("rejects a token that is %s and leaves the subscription pending", async (_label, token) => {
     const user = await seedPendingSignup(token);
 
-    const response = await open(token.value);
+    const target = await submitConfirm(token.value);
 
-    expect(response.headers.get("location")).toBe("http://localhost:3000/login?error=expired");
+    expect(target).toBe("/login?error=expired");
     expect(subscriptionStatus(user.id)).toBe("pending");
     expect(grantedConsents(user.id)).toHaveLength(0);
     expect(cookieStore.get(SESSION_COOKIE)).toBeUndefined();
   });
 
   it("rejects an unknown token", async () => {
-    const response = await open("0".repeat(64));
-
-    expect(response.headers.get("location")).toBe("http://localhost:3000/login?error=expired");
+    expect(await submitConfirm("0".repeat(64))).toBe("/login?error=expired");
     expect(cookieStore.get(SESSION_COOKIE)).toBeUndefined();
   });
 
   it("rejects a request without a token", async () => {
-    const response = await open(null);
-
-    expect(response.headers.get("location")).toBe("http://localhost:3000/login?error=missing");
+    expect(await submitConfirm(null)).toBe("/login?error=missing");
     expect(cookieStore.get(SESSION_COOKIE)).toBeUndefined();
   });
 });

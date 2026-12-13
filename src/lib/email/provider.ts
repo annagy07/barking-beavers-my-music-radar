@@ -22,7 +22,7 @@ const consoleEmailProvider: EmailProvider = {
     // Sign-in and confirmation links only exist inside the mail, so print
     // them for local testing. Never in production: they work like a key.
     if (process.env.NODE_ENV !== "production") {
-      for (const [, link] of html.matchAll(/href="([^"]*\/api\/auth\/[^"]*)"/g)) {
+      for (const [, link] of html.matchAll(/href="([^"]*\?token=[^"]*)"/g)) {
         console.log(`[email:console]   link: ${link}`);
       }
     }

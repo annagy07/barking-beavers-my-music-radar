@@ -122,7 +122,7 @@ describe("submitOnboarding – new email (case A)", () => {
     // Exactly one mail, containing a confirmation link (not a login link).
     expect(sentEmails).toHaveLength(1);
     expect(sentEmails[0].to).toBe("new@example.com");
-    expect(extractLink(sentEmails[0].html, "/api/auth/confirm")).not.toBeNull();
+    expect(extractLink(sentEmails[0].html, "/confirm")).not.toBeNull();
     expect(extractLink(sentEmails[0].html, "/api/auth/verify")).toBeNull();
 
     // The token behind that link is a confirmation token, valid for ~48 h.
@@ -158,7 +158,7 @@ describe("submitOnboarding – new email (case A)", () => {
     expect(fakeDb.newsletterSubscription.rows[0].status).toBe("pending");
     expect(fakeDb.connectedAccount.rows).toHaveLength(1);
     expect(sentEmails).toHaveLength(1);
-    expect(extractLink(sentEmails[0].html, "/api/auth/confirm")).not.toBeNull();
+    expect(extractLink(sentEmails[0].html, "/confirm")).not.toBeNull();
   });
 });
 
@@ -212,7 +212,7 @@ describe("submitOnboarding – address registered but never confirmed", () => {
     // One new confirmation mail; the old link no longer works.
     expect(sentEmails).toHaveLength(1);
     expect(sentEmails[0].to).toBe("pending@example.com");
-    expect(extractLink(sentEmails[0].html, "/api/auth/confirm")).not.toBeNull();
+    expect(extractLink(sentEmails[0].html, "/confirm")).not.toBeNull();
     expect(fakeDb.loginToken.rows.map((t) => t.token)).not.toContain("f".repeat(64));
   });
 
@@ -250,7 +250,7 @@ describe("submitOnboarding – email already registered (case B)", () => {
     expect(sentEmails).toHaveLength(1);
     expect(sentEmails[0].to).toBe("existing@example.com");
     expect(extractLink(sentEmails[0].html, "/api/auth/verify")).not.toBeNull();
-    expect(extractLink(sentEmails[0].html, "/api/auth/confirm")).toBeNull();
+    expect(extractLink(sentEmails[0].html, "/confirm")).toBeNull();
 
     // Same answer as for a brand-new address.
     const newResult = await submitOnboarding(payload("someone-else@example.com"));

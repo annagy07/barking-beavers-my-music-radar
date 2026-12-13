@@ -39,7 +39,7 @@ describe("requestLoginLink", () => {
 
     expect(result).toEqual({ ok: true });
     expect(sentEmails).toHaveLength(1);
-    expect(extractLink(sentEmails[0].html, "/api/auth/confirm")).not.toBeNull();
+    expect(extractLink(sentEmails[0].html, "/confirm")).not.toBeNull();
     expect(extractLink(sentEmails[0].html, "/api/auth/verify")).toBeNull();
     expect(fakeDb.loginToken.rows.map((t) => t.purpose)).toEqual(["confirm_signup"]);
   });

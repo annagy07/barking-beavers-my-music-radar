@@ -218,7 +218,7 @@ export const sentEmails: SentEmail[] = [];
 
 export const TEST_ORIGIN = "http://localhost:3000";
 
-/** Pulls the first link to the given path (e.g. "/api/auth/confirm") out of a
+/** Pulls the first link to the given path (e.g. "/confirm") out of a
  * mail's HTML, so a test can follow it like a person clicking it would. */
 export function extractLink(html: string, path: string): string | null {
   const match = html.match(new RegExp(`${TEST_ORIGIN}${path}\\?token=[a-f0-9]+`));
