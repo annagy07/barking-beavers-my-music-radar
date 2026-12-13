@@ -193,13 +193,23 @@ export function renderNewsletterHtml(radar: RadarResult, meta: NewsletterMeta) {
 </html>`;
 }
 
-export function renderLoginEmailHtml(link: string) {
+/** Short transactional mail with one button (sign-in link, sign-up
+ * confirmation). `body` and `footer` are trusted HTML from this file. */
+function renderSingleActionEmailHtml(content: {
+  title: string;
+  heading: string;
+  body: string;
+  buttonLabel: string;
+  link: string;
+  footer: string;
+}) {
+  const { title, heading, body, buttonLabel, link, footer } = content;
   return `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Sign in to Barking Beaver</title>
+    <title>${title}</title>
     ${GOOGLE_FONT_LINK}
   </head>
   <body style="margin:0;padding:0;background:${PAPER};font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
@@ -214,22 +224,22 @@ export function renderLoginEmailHtml(link: string) {
             </tr>
             <tr>
               <td style="padding:28px 0 8px 0;font-family:${DISPLAY_FONT};font-size:22px;color:${INK};font-weight:700;">
-                Sign in to your radar
+                ${heading}
               </td>
             </tr>
             <tr>
               <td style="padding:0 0 24px 0;font-size:14px;line-height:1.6;color:${INK_SOFT};">
-                Click below to sign in — no password needed. This link works once and expires in 15 minutes.
+                ${body}
               </td>
             </tr>
             <tr>
               <td style="padding-bottom:28px;">
-                <a href="${link}" style="display:inline-block;background:${INK};color:${PAPER};font-size:14px;font-weight:600;text-decoration:none;padding:12px 28px;">Sign in</a>
+                <a href="${link}" style="display:inline-block;background:${INK};color:${PAPER};font-size:14px;font-weight:600;text-decoration:none;padding:12px 28px;">${buttonLabel}</a>
               </td>
             </tr>
             <tr>
               <td style="padding-top:20px;border-top:1px solid ${LINE};font-size:12px;color:${INK_SOFT};line-height:1.6;">
-                Didn&rsquo;t request this? You can safely ignore this email — no one can sign in without clicking the link above.
+                ${footer}
               </td>
             </tr>
           </table>
@@ -238,4 +248,28 @@ export function renderLoginEmailHtml(link: string) {
     </table>
   </body>
 </html>`;
+}
+
+export function renderLoginEmailHtml(link: string) {
+  return renderSingleActionEmailHtml({
+    title: "Sign in to Barking Beaver",
+    heading: "Sign in to your radar",
+    body: "Click below to sign in — no password needed. This link works once and expires in 15 minutes.",
+    buttonLabel: "Sign in",
+    link,
+    footer:
+      "Didn&rsquo;t request this? You can safely ignore this email — no one can sign in without clicking the link above.",
+  });
+}
+
+export function renderConfirmEmailHtml(link: string) {
+  return renderSingleActionEmailHtml({
+    title: "Confirm your email for Barking Beaver",
+    heading: "One click to start your radar",
+    body: "Please confirm that this is your email address. Only then will we send you your music radar. This link works once and expires in 48 hours.",
+    buttonLabel: "Confirm email",
+    link,
+    footer:
+      "Didn&rsquo;t sign up? You can safely ignore this email — without a click on the link above, you won&rsquo;t receive anything from us.",
+  });
 }
