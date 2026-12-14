@@ -1,5 +1,6 @@
 import type { Artist, PrismaClient } from "@prisma/client";
 import { getSpotifyAppToken } from "./spotifyClientCredentials";
+import { resolveArtistSpotifyId } from "@/lib/spotify/searchArtists";
 import { createEventIfNew, emptyResult, fetchWithRetry, getOrCreateSource, type SyncResult } from "./shared";
 
 const MAX_RELEASE_AGE_DAYS = 90; // skip an artist's back catalog on first sync
@@ -54,17 +55,19 @@ export async function fetchArtistAlbums(spotifyId: string): Promise<{
 
 /** Fetches an artist's recent singles/albums from Spotify's public catalog
  * (Client Credentials — no user login involved) and records any release
- * from the last MAX_RELEASE_AGE_DAYS as a MusicEvent. Requires the artist
- * to already have a spotifyId (set during onboarding's Spotify import, or
- * left null for artists added manually/from the seed catalog). */
+ * from the last MAX_RELEASE_AGE_DAYS as a MusicEvent. An artist with no
+ * spotifyId yet (e.g. added via onboarding's bare "add manually" fallback)
+ * gets a one-off resolve attempt first — see resolveArtistSpotifyId —
+ * rather than being silently skipped on every sync forever. */
 export async function syncSpotifyReleasesForArtist(
   db: PrismaClient,
   artist: Artist,
 ): Promise<SyncResult> {
   const result = emptyResult();
-  if (!artist.spotifyId) return result;
+  const { spotifyId } = await resolveArtistSpotifyId(db, artist);
+  if (!spotifyId) return result;
 
-  const { albums, errorStatus } = await fetchArtistAlbums(artist.spotifyId);
+  const { albums, errorStatus } = await fetchArtistAlbums(spotifyId);
   if (errorStatus) {
     result.errors.push(`Spotify albums fetch failed (${errorStatus}) for ${artist.name}`);
     return result;

@@ -1,12 +1,13 @@
 import "server-only";
 import type { Artist, PrismaClient } from "@prisma/client";
-import { suggestSimilarArtists } from "@/lib/spotify/searchArtists";
+import { resolveArtistSpotifyId, suggestSimilarArtists } from "@/lib/spotify/searchArtists";
 import { findOrCreateArtistFromSpotify } from "@/lib/spotify/importArtists";
 import { createEventIfNew, emptyResult, getOrCreateSource, type SyncResult } from "./shared";
 
 const SUGGESTIONS_PER_ARTIST = 3;
 
-/** Powers Discovery Mode: for a followed artist with a spotifyId, finds
+/** Powers Discovery Mode: for a followed artist (resolving a spotifyId
+ * first if it doesn't have one yet — see resolveArtistSpotifyId), finds
  * similar artists via suggestSimilarArtists (Spotify's related-artists
  * endpoint, falling back to genre-filtered search — same logic onboarding's
  * "because you like X" row uses) and records each one as a "discovery"
@@ -28,11 +29,11 @@ export async function syncDiscoveryForArtist(
   artist: Artist,
 ): Promise<SyncResult> {
   const result = emptyResult();
-  if (!artist.spotifyId) return result;
+  const { spotifyId, genres } = await resolveArtistSpotifyId(db, artist);
+  if (!spotifyId) return result;
 
-  const genres = JSON.parse(artist.genres) as string[];
   const suggestions = await suggestSimilarArtists(
-    artist.spotifyId,
+    spotifyId,
     genres,
     new Set([artist.name.toLowerCase()]),
     SUGGESTIONS_PER_ARTIST,

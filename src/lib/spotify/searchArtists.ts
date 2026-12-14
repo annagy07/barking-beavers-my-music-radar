@@ -1,4 +1,5 @@
 import "server-only";
+import type { PrismaClient } from "@prisma/client";
 import {
   getSpotifyAppToken,
   isSpotifyContentSyncConfigured,
@@ -49,6 +50,43 @@ export async function searchSpotifyArtists(
   } catch {
     return [];
   }
+}
+
+/** Resolves and persists a spotifyId for an artist that doesn't have one
+ * yet — a one-off name lookup against the public catalog search above,
+ * picking an exact (case-insensitive) name match or else the top hit.
+ * An artist ends up without a spotifyId whenever it was added through the
+ * bare "add manually" fallback (StepArtists/ArtistSearch — never touches
+ * Spotify) rather than a resolved search hit; without this, such an artist
+ * is permanently invisible to every per-artist Spotify sync
+ * (syncSpotifyReleasesForArtist, syncDiscoveryForArtist), since each of
+ * those bails out immediately on a missing spotifyId. Previously this
+ * lookup-and-backfill only ran inline in the onboarding suggestions route,
+ * fixing it there but nowhere else — now it's the first thing every
+ * per-artist Spotify sync does, so a manually-added artist starts showing
+ * up the moment Spotify can resolve a match, instead of never. Returns the
+ * artist's current (possibly just-resolved) spotifyId/genres either way;
+ * null spotifyId means Spotify genuinely has no match (or isn't
+ * configured) — the caller treats that exactly like before. */
+export async function resolveArtistSpotifyId(
+  db: PrismaClient,
+  artist: { id: string; name: string; spotifyId: string | null; genres: string },
+): Promise<{ spotifyId: string | null; genres: string[] }> {
+  if (artist.spotifyId) {
+    return { spotifyId: artist.spotifyId, genres: JSON.parse(artist.genres) as string[] };
+  }
+
+  const hits = await searchSpotifyArtists(artist.name, 5);
+  const match = hits.find((h) => h.name.toLowerCase() === artist.name.toLowerCase()) ?? hits[0];
+  if (!match) {
+    return { spotifyId: null, genres: JSON.parse(artist.genres) as string[] };
+  }
+
+  await db.artist.update({
+    where: { id: artist.id },
+    data: { spotifyId: match.spotifyId, genres: JSON.stringify(match.genres) },
+  });
+  return { spotifyId: match.spotifyId, genres: match.genres };
 }
 
 /** The real "fans also like" endpoint — Spotify documents it as 403'd for

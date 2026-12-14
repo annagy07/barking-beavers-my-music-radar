@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { searchSpotifyArtists, suggestSimilarArtists } from "@/lib/spotify/searchArtists";
+import { resolveArtistSpotifyId, suggestSimilarArtists } from "@/lib/spotify/searchArtists";
 
 const SUGGESTION_LIMIT = 3;
 
@@ -9,9 +9,10 @@ const SUGGESTION_LIMIT = 3;
  * hit — see findOrCreateArtistFromSpotify) so suggestSimilarArtists can try
  * the real related-artists endpoint before falling back to genre search.
  * An artist added through the bare "add manually" fallback has neither a
- * spotifyId nor genres — rather than give up, this does a one-off lookup
- * by name to resolve one, and backfills the local row so later requests
- * (and the rest of the app) don't need to repeat it. */
+ * spotifyId nor genres — resolveArtistSpotifyId does a one-off lookup by
+ * name to resolve one (same helper the content syncs use for exactly this
+ * case), backfilling the local row so later requests don't need to repeat
+ * it. */
 export async function GET(request: NextRequest) {
   const artistId = request.nextUrl.searchParams.get("artistId");
   const excludeNames = new Set(
@@ -32,22 +33,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ artists: [] });
   }
 
-  let spotifyId = seedArtist.spotifyId;
-  let genres = JSON.parse(seedArtist.genres) as string[];
-
-  if (!spotifyId) {
-    const hits = await searchSpotifyArtists(seedArtist.name, 5);
-    const match =
-      hits.find((h) => h.name.toLowerCase() === seedArtist.name.toLowerCase()) ?? hits[0];
-    if (match) {
-      spotifyId = match.spotifyId;
-      genres = match.genres;
-      await db.artist.update({
-        where: { id: seedArtist.id },
-        data: { spotifyId: match.spotifyId, genres: JSON.stringify(match.genres) },
-      });
-    }
-  }
+  const { spotifyId, genres } = await resolveArtistSpotifyId(db, seedArtist);
 
   if (!spotifyId && genres.length === 0) {
     return NextResponse.json({ artists: [] });
