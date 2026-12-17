@@ -77,7 +77,17 @@ export const en = {
     submitting: "Sending…",
     sentBefore: "If ",
     sentAfter:
-      " has a Barking Beaver account, a sign-in link is on its way. Check your inbox (and spam folder). The link works once and expires in 15 minutes.",
+      " has a Barking Beaver account, an email with a link is on its way. Check your inbox (and spam folder). The link works once: a sign-in link expires in 15 minutes. If you haven’t confirmed your email address yet, you’ll get a confirmation link instead, valid for 48 hours.",
+  },
+  confirmEmail: {
+    eyebrow: "Confirm your email",
+    title: "One more click",
+    body: "Confirm that this is your email address. Only then will we send you your music radar.",
+    button: "Confirm email",
+    confirming: "Confirming…",
+    invalidTitle: "Link no longer valid",
+    invalidBody: "This link has expired or was already used. Just request a new one.",
+    requestNew: "Request a new link",
   },
   onboarding: {
     stepLabels: {
@@ -199,11 +209,18 @@ export const en = {
       title: "Your radar is ready.",
       body: "This is exactly what your first digest would look like, built live from the rules you just set.",
       scanning: "Scanning your sources…",
-      failed: "Couldn’t build a preview right now. You can still subscribe and check /radar afterwards.",
+      failed: "Couldn’t build a preview right now. You can still subscribe.",
       subscribe: "Subscribe to my radar",
       subscribing: "Subscribing…",
       note: "You can pause or unsubscribe any time from Settings.",
       genericError: "Something went wrong. Try again.",
+    },
+    checkInbox: {
+      eyebrow: "Check your inbox",
+      title: "Almost there",
+      body: "Almost there – confirm your email address using the link in your inbox.",
+      hint: "No email? Have a look in your spam folder too.",
+      home: "Back to the homepage",
     },
   },
   artistSearch: {
@@ -307,6 +324,8 @@ export const en = {
     statusActive: "active",
     statusPaused: "paused",
     statusUnsubscribed: "unsubscribed",
+    statusPending: "waiting for you to confirm your email address",
+    pendingHint: "First confirm your email address using the link in your inbox. Only then will you get the newsletter.",
     logOut: "Log out",
     pauseNewsletter: "Pause newsletter",
     resumeNewsletter: "Resume newsletter",

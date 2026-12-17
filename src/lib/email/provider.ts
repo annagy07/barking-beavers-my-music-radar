@@ -14,11 +14,18 @@ export interface EmailProvider {
 /** Default dev adapter: logs to the server console instead of sending. */
 const consoleEmailProvider: EmailProvider = {
   name: "console",
-  async sendEmail({ to, subject }) {
+  async sendEmail({ to, subject, html }) {
     const id = `dev-${Date.now()}`;
     console.log(
       `[email:console] would send "${subject}" to ${to} (id=${id}). Visit /newsletter-preview to see the rendered version.`,
     );
+    // Sign-in and confirmation links only exist inside the mail, so print
+    // them for local testing. Never in production: they work like a key.
+    if (process.env.NODE_ENV !== "production") {
+      for (const [, link] of html.matchAll(/href="([^"]*\?token=[^"]*)"/g)) {
+        console.log(`[email:console]   link: ${link}`);
+      }
+    }
     return { id };
   },
 };

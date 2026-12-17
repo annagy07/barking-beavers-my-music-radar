@@ -13,6 +13,7 @@ import {
   resubscribeNewsletter,
   resumeNewsletter,
   unsubscribeNewsletter,
+  type NewsletterStatus,
 } from "@/app/settings/actions";
 import { logOut } from "@/app/login/actions";
 
@@ -28,7 +29,7 @@ export function SettingsManager({
   email: string;
   spotifyConnected: boolean;
   spotifyImportedCount: number;
-  newsletterStatus: "active" | "paused" | "unsubscribed";
+  newsletterStatus: NewsletterStatus;
   playlistScoped: boolean;
   playlistId: string | null;
   playlistStatus: "connected" | "error" | null;
@@ -41,12 +42,12 @@ export function SettingsManager({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [pending, startTransition] = useTransition();
 
-  const statusLabel =
-    status === "active"
-      ? t.settings.statusActive
-      : status === "paused"
-        ? t.settings.statusPaused
-        : t.settings.statusUnsubscribed;
+  const statusLabel = {
+    pending: t.settings.statusPending,
+    active: t.settings.statusActive,
+    paused: t.settings.statusPaused,
+    unsubscribed: t.settings.statusUnsubscribed,
+  }[status];
 
   return (
     <div className="space-y-10">
@@ -206,8 +207,7 @@ export function SettingsManager({
                 disabled={pending}
                 onClick={() =>
                   startTransition(async () => {
-                    await pauseNewsletter();
-                    setStatus("paused");
+                    setStatus(await pauseNewsletter());
                   })
                 }
                 className="border border-ink px-3 py-1.5 text-xs hover:bg-ink hover:text-paper"
@@ -221,8 +221,7 @@ export function SettingsManager({
                 disabled={pending}
                 onClick={() =>
                   startTransition(async () => {
-                    await resumeNewsletter();
-                    setStatus("active");
+                    setStatus(await resumeNewsletter());
                   })
                 }
                 className="border border-ink px-3 py-1.5 text-xs hover:bg-ink hover:text-paper"
@@ -230,14 +229,15 @@ export function SettingsManager({
                 {t.settings.resumeNewsletter}
               </button>
             )}
-            {status !== "unsubscribed" ? (
+            {status === "pending" ? (
+              <p className="text-xs text-ink-soft">{t.settings.pendingHint}</p>
+            ) : status !== "unsubscribed" ? (
               <button
                 type="button"
                 disabled={pending}
                 onClick={() =>
                   startTransition(async () => {
-                    await unsubscribeNewsletter();
-                    setStatus("unsubscribed");
+                    setStatus(await unsubscribeNewsletter());
                   })
                 }
                 className="border border-ink px-3 py-1.5 text-xs hover:bg-red-700 hover:text-white hover:border-red-700"
@@ -250,8 +250,7 @@ export function SettingsManager({
                 disabled={pending}
                 onClick={() =>
                   startTransition(async () => {
-                    await resubscribeNewsletter();
-                    setStatus("active");
+                    setStatus(await resubscribeNewsletter());
                   })
                 }
                 className="border border-ink px-3 py-1.5 text-xs hover:bg-ink hover:text-paper"

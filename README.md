@@ -64,7 +64,11 @@ npx eslint .       # lint
      `postgresql://...` connection string as its value.
 3. Add `APP_SESSION_SECRET` (any random string) and `NEXT_PUBLIC_APP_URL`
    (your production URL, e.g. `https://your-app.vercel.app`) as environment
-   variables. `SPOTIFY_CLIENT_ID`/`SPOTIFY_CLIENT_SECRET`/`RESEND_API_KEY`
+   variables. `NEXT_PUBLIC_APP_URL` is **required**: in production every
+   link in emails (sign-in, sign-up confirmation, unsubscribe) is built
+   from it, and without it no such email can be sent. It is read at build
+   time, so set it before deploying (for Preview deployments too, if you
+   use them). `SPOTIFY_CLIENT_ID`/`SPOTIFY_CLIENT_SECRET`/`RESEND_API_KEY`
    are optional — the app runs in mock mode without them.
 4. Deploy. The build script (`prisma generate && prisma migrate deploy &&
    next build`) applies the schema to your new database automatically.

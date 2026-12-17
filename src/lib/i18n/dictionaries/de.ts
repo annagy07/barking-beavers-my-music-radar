@@ -76,7 +76,17 @@ export const de: Dictionary = {
     submitting: "Wird gesendet…",
     sentBefore: "Falls ",
     sentAfter:
-      " ein Barking Beaver Konto hat, ist ein Anmeldelink schon unterwegs. Schau in dein Postfach (und im Spam Ordner). Der Link funktioniert einmal und läuft nach 15 Minuten ab.",
+      " ein Barking Beaver Konto hat, ist eine E-Mail mit einem Link schon unterwegs. Schau in dein Postfach (und im Spam Ordner). Der Link funktioniert einmal: Ein Anmeldelink gilt 15 Minuten. Hast du deine E-Mail-Adresse noch nicht bestätigt, bekommst du stattdessen einen Bestätigungslink, der 48 Stunden gilt.",
+  },
+  confirmEmail: {
+    eyebrow: "E-Mail bestätigen",
+    title: "Ein Klick noch",
+    body: "Bestätige, dass das deine E-Mail-Adresse ist. Erst danach schicken wir dir deinen Musik-Radar.",
+    button: "E-Mail bestätigen",
+    confirming: "Wird bestätigt…",
+    invalidTitle: "Link nicht mehr gültig",
+    invalidBody: "Dieser Link ist abgelaufen oder wurde schon benutzt. Fordere einfach einen neuen an.",
+    requestNew: "Neuen Link anfordern",
   },
   onboarding: {
     stepLabels: {
@@ -198,11 +208,18 @@ export const de: Dictionary = {
       title: "Dein Radar ist bereit.",
       body: "So sieht dein erster Digest genau aus, live erstellt aus den Regeln, die du gerade festgelegt hast.",
       scanning: "Deine Quellen werden durchsucht…",
-      failed: "Vorschau konnte gerade nicht erstellt werden. Du kannst trotzdem abonnieren und danach /radar aufrufen.",
+      failed: "Vorschau konnte gerade nicht erstellt werden. Du kannst trotzdem abonnieren.",
       subscribe: "Meinen Radar abonnieren",
       subscribing: "Wird abonniert…",
       note: "Du kannst jederzeit in den Einstellungen pausieren oder abbestellen.",
       genericError: "Etwas ist schiefgelaufen. Versuch es nochmal.",
+    },
+    checkInbox: {
+      eyebrow: "Postfach prüfen",
+      title: "Fast geschafft",
+      body: "Fast geschafft – bestätige deine E-Mail-Adresse über den Link in deinem Postfach.",
+      hint: "Keine Mail bekommen? Schau auch im Spam-Ordner nach.",
+      home: "Zur Startseite",
     },
   },
   artistSearch: {
@@ -306,6 +323,8 @@ export const de: Dictionary = {
     statusActive: "aktiv",
     statusPaused: "pausiert",
     statusUnsubscribed: "abbestellt",
+    statusPending: "wartet auf Bestätigung deiner E-Mail-Adresse",
+    pendingHint: "Bestätige zuerst deine E-Mail-Adresse über den Link in deinem Postfach. Erst dann bekommst du den Newsletter.",
     logOut: "Abmelden",
     pauseNewsletter: "Newsletter pausieren",
     resumeNewsletter: "Newsletter fortsetzen",

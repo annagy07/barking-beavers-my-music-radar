@@ -42,14 +42,16 @@ model User {
   playlistTrackItems     PlaylistTrackItem[]
 }
 
-/// Single-use magic-link tokens for signing back in with the email a
-/// subscription was created under (e.g. on a new device/browser, where the
-/// onboarding session cookie was never set). Not a password — there isn't
-/// one — just a short-lived, one-time proof of email ownership.
+/// Single-use magic-link tokens, each a short-lived, one-time proof of email
+/// ownership (not a password — there isn't one). `purpose` keeps the two
+/// kinds apart, so one can never be used as the other:
+///   "login"          — signing back in, e.g. on a new device (15 minutes)
+///   "confirm_signup" — the double opt-in link sent after onboarding (48 hours)
 model LoginToken {
   id        String    @id @default(cuid())
   userId    String
   token     String    @unique
+  purpose   String    @default("login") // "login" | "confirm_signup"
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime  @default(now())
@@ -120,7 +122,7 @@ model NewsletterSubscription {
   id         String    @id @default(cuid())
   userId     String    @unique
   email      String
-  status     String    @default("active") // "active" | "paused" | "unsubscribed"
+  status     String    @default("active") // "pending" (signed up, email not confirmed yet) | "active" | "paused" | "unsubscribed"
   lastSentAt DateTime? // set by the scheduled send — used to derive "already sent today"
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
